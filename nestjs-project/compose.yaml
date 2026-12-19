@@ -33,6 +33,13 @@ services:
       start_period: 30s
       timeout: 4s
       retries: 5
+  worker:
+    <<: *app
+    command: ["node","dist/videos/worker.js"]
+    depends_on:
+      nestjs-api: {condition: service_healthy}
+    restart: unless-stopped
+    init: true
   db:
     image: postgres:17
     environment:

@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { setTimeout as wait } from 'node:timers/promises';
+import { Processor } from './processor';
+import { Video } from './video.entity';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -51,4 +55,55 @@ describe('multipart', () => {
     expect((await service.complete(user, id)).status).toBe('PROCESSING');
     expect((await service.complete(user, id)).status).toBe('PROCESSING');
   });
+
+  it('processes a real clip and rejects invalid media through Redis', async () => {
+    const clip = execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=blue:s=320x180:d=1',
+      '-c:v',
+      'libx264',
+      '-movflags',
+      'frag_keyframe+empty_moov',
+      '-f',
+      'mp4',
+      'pipe:1',
+    ]);
+    const worker = new Processor(db.getRepository(Video), app.get(Storage));
+    worker.start();
+    try {
+      for (const body of [clip, Buffer.from('bad')]) {
+        const { id, urls } = await service.start(user, {
+          title: 'sample',
+          size: body.length,
+        });
+        expect(
+          (await fetch(urls[0], { method: 'PUT', body: new Uint8Array(body) }))
+            .ok,
+        ).toBe(true);
+        await service.complete(user, id);
+        let v = await service.owned(user, id);
+        for (let i = 0; i < 80 && v.status === 'PROCESSING'; i++) {
+          await wait(150);
+          v = await service.owned(user, id);
+        }
+        if (body === clip) {
+          expect(v.status).toBe('READY');
+          expect(v.duration).toBeGreaterThan(0);
+          expect(v.metadata).toMatchObject({ width: 320, height: 180 });
+          const image = await app.get(Storage).read(v.thumbnail_key!);
+          const data = await image.Body!.transformToByteArray();
+          expect([...data.slice(0, 2)]).toEqual([255, 216]);
+        } else {
+          expect(v.status).toBe('ERROR');
+          expect(v.error).toBe('INVALID_VIDEO');
+        }
+      }
+    } finally {
+      await worker.close();
+    }
+  }, 35000);
 });

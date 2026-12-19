@@ -6,3 +6,4 @@ Modo contínuo autorizado. A Fase 02 passou em 144 testes e 52 e2e, tsc e lint s
 |---|---|---|
 | SI-03.1 | completed | 2 testes de migration, tsc e ffprobe 5.1.9. Serviços saudáveis. |
 | SI-03.2 | completed | 9 testes, incluindo assinatura MinIO, limites, troca de usuário e conclusão repetida. TypeScript passou. |
+| SI-03.3 | completed | 10 testes verdes com MinIO, Redis, FFmpeg, JPEG, dimensões e transição para ERROR. tsc passou. |

@@ -1,0 +1,7 @@
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.postgres]
+command = "docker"
+args = ["run", "--rm", "-i", "--network", "mba-04-04-streamtube_default", "node:25.6.0-slim", "npx", "-y", "@modelcontextprotocol/server-postgres@0.6.2", "postgresql://streamtube:streamtube@db:5432/streamtube"]
+startup_timeout_sec = 90

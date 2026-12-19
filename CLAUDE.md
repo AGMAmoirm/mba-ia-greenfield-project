@@ -10,20 +10,20 @@ More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
 This is a monorepo with two main areas:
 
-- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
+- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos and mail.
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` (Next.js) — not yet initialized
+- `next-frontend/` (Next.js) — outside the video phase
 
 ## Architecture (C4 Container Diagram)
 
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
-- **Frontend** (Next.js) → calls API via REST, streams from Object Storage
-- **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
+- **Video client** (demo.mjs) → calls API via REST and uploads signed parts directly to storage. Next.js remains at Phase 02.
+- **API** (Nest.js) → business rules, auth, reads/writes DB, signs uploads, records processing requests, sends emails
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
-- **Database** (PostgreSQL) → users, channels, videos, comments, likes
+- **Database** (PostgreSQL) → users, channels, videos and tokens
 - **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Message Queue** (BullMQ / Redis) → video processing job queue
 - **Email Service** (SMTP) → account confirmation and password recovery
 
 ## Docker Networking
@@ -105,3 +105,8 @@ Skip documentation lookup only for trivial operations such as:
 
 If a library is involved and there is uncertainty, documentation lookup is mandatory.
 If the documentation returned does not match the installed version, flag the discrepancy before proceeding.
+## Fase 03 · Vídeos
+
+A partir de nestjs-project, docker compose up -d --build --wait inicia a API em 8404, db, mailpit, minio, redis e worker. O endpoint assinado 127.0.0.1:9404 destina-se apenas ao cliente externo. Dentro da rede use minio:9000. O build instala as dependências e compila o código. Refaça o build após alterações para atualizar os processos em dist.
+
+Em src/videos, VideoController oferece POST /videos, POST /videos/:id/complete e GET /videos/:id com JWT. DeliveryController expõe GET /videos/:id/stream, /download e /thumbnail em READY. VideoService usa os repositórios de Video e Channel. Storage assina partes e verifica o objeto. worker.ts inicia Processor, que varre PROCESSING, publica jobs process na fila BullMQ videos e consome com FFmpeg. A migração 1797700000000 cria videos. Execute testes em série em streamtube_test. O cliente externo demo.mjs é uma sonda de conectividade no host, independente da aplicação.

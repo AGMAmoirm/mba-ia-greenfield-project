@@ -1,7 +1,7 @@
 ---
 scope_type: phase
 related_phases: [3]
-status: pending
+status: decided
 date: 2026-12-19
 scope_description: "Upload, processamento e entrega dos vídeos da Fase 03"
 ---
@@ -39,7 +39,7 @@ Consumidores reservam linhas com SKIP LOCKED. O banco também controla a expira�
 
 **Recommendation:** A, com outbox transacional e identificador determinístico. O Redis isola o consumo e o registro no PostgreSQL permite recuperar despachos interrompidos.
 
-**Decision:** _[pending]_
+**Decision:** Option A. Recomendação aprovada em 19/12/2026.
 
 ---
 
@@ -69,7 +69,7 @@ A API encaminha blocos ao MinIO com controle de pressão. O cliente mantém uma 
 
 **Recommendation:** A. Limitar a 10.000.000.000 bytes, conferir proprietário, números, tamanhos e ETags no storage antes de concluir e verificar o tamanho efetivo depois. Chaves por canal e UUID evitam colisões de nomes.
 
-**Decision:** _[pending]_
+**Decision:** Option A. Recomendação aprovada em 19/12/2026.
 
 ---
 
@@ -99,7 +99,7 @@ O próprio NestJS abre um consumidor e cria subprocessos para os binários.
 
 **Recommendation:** A. Validar stream de vídeo e duração e gravar a imagem antes de publicar o resultado. A imagem usa chave estável para permitir reexecução.
 
-**Decision:** _[pending]_
+**Decision:** Option A. Recomendação aprovada em 19/12/2026.
 
 ---
 
@@ -129,7 +129,7 @@ A rota emite uma URL temporária. O storage responde diretamente ao player.
 
 **Recommendation:** A para esta fase. Usar UUID com restrição única, sem expor a chave interna. Entregar apenas vídeos prontos e preservar o tipo real do arquivo.
 
-**Decision:** _[pending]_
+**Decision:** Option A. Recomendação aprovada em 19/12/2026.
 
 ---
 
@@ -159,4 +159,4 @@ A API busca a situação diretamente no broker e cruza com o objeto salvo.
 
 **Recommendation:** A. Reconciliar conclusão interrompida por consulta ao objeto. Arquivo inválido encerra em ERROR. Falhas transitórias admitem três tentativas com espera crescente. Um evento repetido não altera READY.
 
-**Decision:** _[pending]_
+**Decision:** Option A. Recomendação aprovada em 19/12/2026.

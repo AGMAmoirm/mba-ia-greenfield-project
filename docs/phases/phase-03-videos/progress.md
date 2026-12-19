@@ -4,3 +4,4 @@ Modo contínuo autorizado. A Fase 02 passou em 144 testes e 52 e2e, tsc e lint s
 
 | SI | Estado | Evidência |
 |---|---|---|
+| SI-03.1 | completed | 2 testes de migration, tsc e ffprobe 5.1.9. Serviços saudáveis. |

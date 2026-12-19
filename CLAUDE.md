@@ -18,7 +18,7 @@ This is a monorepo with two main areas:
 
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
-- **Frontend** (Next.js) → calls API via REST, uploads parts directly to storage
+- **Video client** (demo.mjs) → calls API via REST and uploads signed parts directly to storage. Next.js remains at Phase 02.
 - **API** (Nest.js) → business rules, auth, reads/writes DB, signs uploads, records processing requests, sends emails
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos and tokens

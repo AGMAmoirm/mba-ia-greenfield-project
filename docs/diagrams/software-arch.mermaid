@@ -5,7 +5,7 @@ C4Container
     Person(authUser, "Authenticated User", "Watches, uploads, comments and subscribes")
 
     Container_Boundary(c1, "StreamTube") {
-        Container(frontend, "Frontend", "Next.js", "Platform interface")
+        Container(frontend, "Video client", "demo.mjs", "HTTP client for Phase 03")
         Container(api, "API", "Nest.js", "Business rules and authentication")
         Container(worker, "Video Worker", "FFmpeg", "Processes videos in background")
         ContainerDb(db, "Database", "PostgreSQL", "Users, channels, videos, tokens")
@@ -15,10 +15,10 @@ C4Container
 
     System_Ext(email, "Email Service", "Account confirmation and password recovery")
 
-    Rel(anonUser, frontend, "Uses", "HTTPS")
-    Rel(authUser, frontend, "Uses", "HTTPS")
+    Rel(anonUser, frontend, "Uses", "HTTP")
+    Rel(authUser, frontend, "Uses", "HTTP")
     Rel(frontend, api, "Calls", "REST")
-    Rel(frontend, storage, "Uploads signed parts", "HTTPS")
+    Rel(frontend, storage, "Uploads signed parts", "HTTP")
 
     Rel(api, db, "Reads/Writes")
     Rel(api, storage, "Signs and streams")

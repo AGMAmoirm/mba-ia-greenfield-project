@@ -1,217 +1,66 @@
-# StreamTube — Plataforma de Compartilhamento de Vídeos
+# StreamTube · Upload e processamento de vídeos
 
-Projeto da disciplina **Desenvolvimento de Aplicações de IA** do MBA de Engenharia de Software com IA da [Full Cycle](https://fullcycle.com.br).
+Desafio 04.04 do MBA. A Fase 03 acrescenta ao backend da Fase 02 um fluxo de upload, processamento assíncrono e distribuição HTTP. O cliente usa o canal do titular do JWT. A tela de vídeo está fora do escopo.
 
-Este é um projeto greenfield desenvolvido para demonstrar como construir uma aplicação do zero utilizando IA de forma adequada no processo de desenvolvimento.
+## Ensaio em um clone limpo
 
-## Professor
+Execute na raiz com Docker Desktop ou Docker Engine e Compose v2. Para o ensaio externo, use Node 22 ou superior no host. O backend instala as dependências e executa as migrations na inicialização do ambiente.
 
-<a href="https://github.com/argentinaluiz">
-    <img src="https://avatars.githubusercontent.com/u/4926329?v=4?s=100" width="100px;" alt=""/>
-    <br />
-    <sub>
-        <b>Luiz Carlos</b>
-    </sub>
-</a>
-
----
-
-## Quadro Branco
-
-- [Quadro Branco](./whiteboard.png)
-
----
-
-## 🎨 Design System (Figma)
-
-- [FC Tube.fig](./FC%20Tube.fig) — arquivo-fonte do **design system** do projeto no Figma.
-- [FC Tube sem padrão.fig](./FC%20Tube%20sem%20padrao.fig) — arquivo-fonte puro, sem tokens, cores, tipografia e espaçamento.
-
-Contém os fundamentos visuais do StreamTube — tokens (cores, tipografia, espaçamento, raios), componentes e as telas da plataforma. É a referência de design para a implementação do frontend: os componentes em `next-frontend/components/ui` (shadcn) e os tokens em `next-frontend/app/globals.css` derivam deste arquivo. Abra-o no Figma (`Arquivo → Importar`) para consultar especificações e estados visuais.
-
----
-
-## 📋 Pré-requisitos
-
-- Docker e Docker Compose
-- Node.js v25+ (para rodar os testes E2E do Playwright no host)
-- npm
-
-## 🏗️ Arquitetura
-
-O projeto é um monorepo baseado em containers Docker. Cada subprojeto sobe sua própria stack via `docker compose`.
-
-- **Frontend** (Next.js 16, App Router + React Server Components) — interface da plataforma. Segue o **modelo BFF**: o navegador nunca chama a API NestJS diretamente; todo tráfego passa por Route Handlers same-origin em `app/api/**`, que fazem proxy server-side para a API.
-- **API** (NestJS 11) — regras de negócio, autenticação (JWT + refresh token rotation), envio de e-mails e acesso ao banco.
-- **Database** (PostgreSQL 17) — usuários, canais e tokens de autenticação.
-- **Email Service** (Mailpit) — captura os e-mails transacionais (confirmação de conta e recuperação de senha) em uma UI local.
-- **Video Worker** (FFmpeg) — processamento de vídeos *(planejado — Fase 03)*.
-- **Object Storage** (S3/MinIO) — arquivos de vídeo e thumbnails *(planejado — Fase 03)*.
-- **Message Queue** — fila de processamento de vídeos *(planejado — Fase 03)*.
-
-O diagrama de arquitetura completo (C4) está em `docs/diagrams/software-arch.mermaid`.
-
-## 🚀 Como rodar
-
-Os dois subprojetos têm stacks Docker **separadas**. Suba primeiro o backend, rode as migrations e depois o frontend.
-
-### 1. Backend (NestJS + PostgreSQL + Mailpit)
-
-```bash
+```sh
 cd nestjs-project
-
-# Sobe API, banco e Mailpit
-docker compose up -d
-
-# Instala dependências (apenas na primeira vez)
-docker compose exec nestjs-api npm install
-
-# Cria o schema do banco (obrigatório — synchronize está desabilitado)
-docker compose exec nestjs-api npm run migration:run
-
-# Sobe o servidor de desenvolvimento em watch mode
-docker compose exec -d nestjs-api npm run start:dev
+docker compose up --build -d --wait
+docker compose ps
+node demo.mjs
 ```
 
-Serviços disponíveis:
+O [cliente de demonstração](nestjs-project/demo.mjs) cria uma conta, confirma o e-mail no Mailpit e entra pela API. Gera um MP4 com FFmpeg no container e adiciona blocos de preenchimento do formato MP4. Envia duas partes diretamente ao MinIO e aguarda o worker. Confere JPEG, bytes de um trecho, rejeição de intervalo impossível e SHA-256 do download. A saída inclui a URL que abre o vídeo. Cada execução cria uma conta e um vídeo locais.
 
-| Serviço | URL / Porta |
-|---------|-------------|
-| API NestJS | http://localhost:3000 |
-| PostgreSQL | `localhost:5432` (db/user/senha: `streamtube`) |
-| Mailpit (UI de e-mails) | http://localhost:8025 |
-| Swagger (opcional) | http://localhost:3000/api/docs — habilite com `SWAGGER_ENABLED=true` |
+Para testar o tamanho máximo execute `node demo.mjs --10gb`. São 10.000.000.000 bytes em 150 partes, geradas uma por vez. Reserve ao menos 30 GB livres para objetos e temporários. Esse ensaio verifica transporte e integridade no limite com um clipe curto. A capacidade de decodificar vídeos longos depende dos codecs, tempo de execução e recursos do worker.
 
-### 2. Frontend (Next.js)
+## Testes do avaliador
 
-```bash
-cd next-frontend
+Ainda em nestjs-project, rode em série. O Jest usa streamtube_test, o bucket streamtube-test e a fila videos-test. O Mailpit é compartilhado e os testes de e-mail esvaziam a caixa de desenvolvimento. Aguarde a conclusão do cadastro da demonstração antes de executar a suíte.
 
-# Garanta que o .env.local existe (veja .env.example)
-# API_URL aponta para o backend; SESSION_PASSWORD protege a sessão (iron-session)
-
-docker compose up -d
-docker compose exec next-frontend npm install        # apenas na primeira vez
-docker compose exec -d next-frontend npm run dev
+```sh
+docker compose exec -T nestjs-api npm test -- --runInBand
+docker compose exec -T nestjs-api npm run test:integration
+docker compose exec -T nestjs-api npm run test:e2e -- --runInBand
+docker compose exec -T nestjs-api npx tsc --noEmit
+docker compose exec -T nestjs-api npm run lint
+docker compose exec -T nestjs-api npm run build
 ```
 
-A aplicação ficará disponível em **http://localhost:3001**.
+A primeira execução já inclui as integrações. A segunda as repete para testar isolamento. Use `docker compose logs worker` para diagnóstico e `docker compose down` para parar preservando volumes. Suba novamente com o comando inicial. Os exemplos de credenciais são exclusivos da rede de desenvolvimento. As portas são locais. Se a sub-rede 10.204.4.0/24 estiver em uso, configure STREAMTUBE_SUBNET com uma faixa livre. Ao alterar STORAGE_PORT, ajuste S3_PUBLIC_ENDPOINT para o endereço exato que o cliente usará, sem trocar o host após a assinatura.
 
-> As stacks são separadas, então o frontend acessa o backend via `host.docker.internal:3000` (configurado em `next-frontend/.env.local` e no `extra_hosts` do compose).
+## Contrato HTTP
 
-## 🧪 Testes
+API em http://127.0.0.1:8404, Mailpit em http://127.0.0.1:8405 e MinIO em http://127.0.0.1:9404. O [Compose](nestjs-project/compose.yaml) agrupa API, worker, PostgreSQL, Redis, MinIO e Mailpit.
 
-### Backend (Jest)
+| Requisição | Uso |
+|---|---|
+| POST /videos | Bearer do criador, JSON `{"title":"Exemplo","size":12345}`. Retorna 201, id, DRAFT, partSize e urls. |
+| PUT em cada URL | Envie os bytes da parte correspondente, em blocos de 64 MiB, com a última parte do tamanho restante. Assinatura válida por uma hora. |
+| POST /videos/{id}/complete | Mesmo Bearer. O servidor confere partes, ETags e tamanho final. Repetir é seguro. |
+| GET /videos/{id} | Mesmo Bearer. Acompanhe PROCESSING, READY ou ERROR. Em READY a resposta contém links relativos. |
+| GET /videos/{id}/stream | Público em READY. Aceita um intervalo por vez, inclusive sufixo e fim aberto. Retorna 200, 206 ou 416. |
+| GET /videos/{id}/thumbnail | JPEG público em READY. |
+| GET /videos/{id}/download | Original como anexo em READY. |
 
-```bash
-cd nestjs-project
-docker compose exec nestjs-api npm test               # unitários + integração
-docker compose exec nestjs-api npm run test:e2e       # end-to-end (HTTP via supertest)
-docker compose exec nestjs-api npm run test:cov       # cobertura
-```
+## Arquitetura e limites
 
-Sufixos: `*.spec.ts` (unitário), `*.integration-spec.ts` (integração com banco real), `*.e2e-spec.ts` (end-to-end). Testes de integração/e2e rodam com `--runInBand`.
+- [Controle do upload](nestjs-project/src/videos/video.service.ts) e [armazenamento](nestjs-project/src/videos/storage.ts) mantêm os bytes fora da API durante o envio. A linha em PROCESSING é também um registro durável de trabalho pendente. O UUID é chave primária e identifica a URL.
+- [Worker](nestjs-project/src/videos/processor.ts) consulta até 100 pendências por vez, usa o UUID como jobId e executa um job por vez. A atualização condicional protege o resultado de reentregas. Um rascunho abandonado expira após 24 horas. Falhas de infraestrutura admitem três tentativas com espera crescente. Vídeo inválido encerra com INVALID_VIDEO.
+- [Distribuição](nestjs-project/src/videos/delivery.controller.ts) usa o Range do storage. A aplicação transmite o original. Não há transcodificação. Para reprodução no navegador, prefira MP4/H.264. A URL pública funciona para quem a conhece quando o vídeo está pronto.
+- [Migration](nestjs-project/src/database/migrations/1797700000000-CreateVideos.ts), [testes de integração](nestjs-project/src/videos/video.integration-spec.ts) e [teste HTTP](nestjs-project/test/videos.e2e-spec.ts) registram os vínculos entre persistência, processamento e entrega.
 
-### Frontend (Vitest + Playwright)
+## Trabalho com IA
 
-```bash
-cd next-frontend
-docker compose exec next-frontend npm test            # unitários + integração (Vitest + MSW)
-npx playwright test                                   # end-to-end (no host, com dev server em MSW_ENABLED=true)
-```
+Codex executou o fluxo manual descrito em [AGENTS.md](AGENTS.md) e [AGENTS do backend](nestjs-project/AGENTS.md), usando os contratos originais em .claude. A pesquisa comparou duas opções por decisão. O responsável aprovou o conjunto A e a execução contínua com testes entre etapas. A dev original estava 41 commits atrás de main. Ela avançou por fast-forward antes das alterações na feature.
 
-Sufixos: `*.test.ts(x)` (unitário), `*.integration.test.ts(x)` (Route Handlers com MSW), `*.e2e-spec.ts` (Playwright). MSW intercepta as chamadas à API NestJS — os testes nunca batem no backend real.
+[Decisões](docs/decisions/technical-decisions-phase-03-videos.md) · [Contexto](docs/phases/phase-03-videos/context.md) · [Validação](docs/phases/phase-03-videos/validation.md) · [Context7](docs/phases/phase-03-videos/library-refs.md) · [Plano](docs/phases/phase-03-videos/phase-03-videos.md) · [Progresso](docs/phases/phase-03-videos/progress.md)
 
-## ✅ Funcionalidades implementadas
+---
 
-**Fase 01 — Configuração base** e **Fase 02 — Autenticação** estão concluídas (backend + frontend).
+## Créditos
 
-### Autenticação (Fase 02)
-
-Fluxo completo de **cadastro → confirmação por e-mail → login → recuperação de senha**, com canal criado automaticamente para cada usuário (a partir do prefixo do e-mail).
-
-Endpoints da API (`nestjs-project`):
-
-| Método & Rota | Descrição |
-|---------------|-----------|
-| `POST /auth/register` | Cadastro de usuário (cria usuário + canal) |
-| `GET /auth/confirm-email?token=` | Confirmação de conta via link do e-mail |
-| `POST /auth/resend-confirmation` | Reenvio do e-mail de confirmação |
-| `POST /auth/login` | Login (retorna access + refresh token) |
-| `POST /auth/refresh` | Rotação de refresh token (com family + grace period) |
-| `POST /auth/logout` | Revoga os refresh tokens da sessão |
-| `POST /auth/forgot-password` | Solicita e-mail de recuperação de senha |
-| `POST /auth/reset-password` | Redefine a senha via token |
-| `GET /auth/me` | Dados do usuário autenticado (protegido por JWT) |
-
-Telas e Route Handlers BFF (`next-frontend`):
-
-- `/(auth)/signup`, `/(auth)/login`, `/(auth)/forgot-password` — formulários com React Hook Form + Zod e validação inline.
-- `app/api/auth/{signup,login,logout,forgot-password}` — proxy same-origin para a API.
-
-Segurança: senhas com **Argon2**, **JWT** com `JwtAuthGuard` global (opt-out via `@Public()`), **rotação de refresh token** com detecção de reuso, **rate limiting** (`ThrottlerGuard`) nos endpoints de auth, e sessão no navegador via **iron-session** (cookies HTTP-only).
-
-## 🛠️ Estrutura do Projeto
-
-```
-green-field-ia-project/
-├── docs/
-│   ├── project-plan.md                  # Planejamento geral do projeto
-│   ├── phases/                          # Planos e implementação por fase
-│   │   ├── phase-01-configuracao-base/
-│   │   ├── phase-02-auth/               # Auth (backend)
-│   │   └── phase-02-auth-frontend/      # Auth (frontend)
-│   └── diagrams/
-│       └── software-arch.mermaid        # Diagrama de arquitetura (C4)
-├── nestjs-project/                      # Backend API (NestJS 11)
-│   ├── src/
-│   │   ├── auth/                        # Cadastro, login, JWT, refresh, reset de senha
-│   │   ├── users/                       # Entidade e serviço de usuários
-│   │   ├── channels/                    # Canal 1:1 por usuário (nickname do e-mail)
-│   │   ├── mail/                        # Envio de e-mails (templates Handlebars)
-│   │   ├── common/                      # Filtros, pipes e exceptions de domínio
-│   │   ├── config/                      # Configs namespaced (Joi)
-│   │   └── database/                    # data-source, migrations e seeds
-│   ├── test/                            # Testes e2e
-│   ├── compose.yaml                     # Docker Compose (API + PostgreSQL + Mailpit)
-│   └── Dockerfile.dev
-├── next-frontend/                       # Frontend (Next.js 16, App Router)
-│   ├── app/                             # Rotas, layouts, páginas e Route Handlers BFF
-│   ├── components/                      # Componentes de auth, UI (shadcn) e ícones
-│   ├── lib/                             # env, api (openapi-fetch), auth/session
-│   ├── mocks/                           # MSW (handlers + server)
-│   ├── tests/                           # E2E (Playwright)
-│   ├── compose.yaml                     # Docker Compose (dev server)
-│   └── Dockerfile.dev
-├── CLAUDE.md                            # Instruções para IA
-├── FC Tube.fig                          # Design system do projeto (Figma)
-├── whiteboard.png                       # Quadro branco do projeto
-└── README.md
-```
-
-## 📚 Fases do Projeto
-
-| Fase | Descrição | Status |
-|------|-----------|--------|
-| **01** | Configuração Base do Projeto | ✅ Concluída |
-| **02** | Cadastro, Login e Gerenciamento de Conta | ✅ Concluída |
-| **03** | Upload e Processamento de Vídeos | ⏳ Planejada |
-| **04** | Gerenciamento de Vídeos e Canal | ⏳ Planejada |
-| **05** | Página de Visualização do Vídeo | ⏳ Planejada |
-| **06** | Interações Sociais (Likes, Comentários, Inscrições) | ⏳ Planejada |
-| **07** | Página Inicial, Busca e Finalização | ⏳ Planejada |
-
-Detalhes completos em `docs/project-plan.md`.
-
-## 📖 Stack Tecnológica
-
-| Camada | Tecnologia |
-|--------|------------|
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, React Hook Form + Zod, iron-session, openapi-fetch |
-| Backend | NestJS 11, TypeScript, TypeORM, JWT, Argon2, Mailer (Handlebars) |
-| Banco de Dados | PostgreSQL 17 |
-| E-mail (dev) | Mailpit |
-| Containerização | Docker, Docker Compose |
-| Testes | Jest, Supertest (backend); Vitest, MSW, Playwright (frontend) |
-| Qualidade | ESLint, Prettier |
-</content>
+Projeto base do professor Luiz Carlos (Full Cycle). Consulte o [README original e o material das Fases 01 e 02](https://github.com/devfullcycle/mba-ia-greenfield-project/blob/8459b2f3a9c0dcad4bd0f31972761c00c52609a1/README.md). Use o roteiro acima para a Fase 03.

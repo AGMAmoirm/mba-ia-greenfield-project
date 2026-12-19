@@ -1,69 +1,22 @@
-# CLAUDE.md
+# Backend StreamTube
 
-## Environment Startup Verification
+## Fase 03 · Vídeos
 
-**Default behavior:** starting the environment means starting **only infrastructure services** (database, mail, etc.) — **never** start the NestJS application server unless the user explicitly asks to run/serve the project (e.g., "rode o projeto", "suba o servidor", "run the app").
+A partir de nestjs-project, docker compose up -d --build --wait inicia a API em 8404, db, mailpit, minio, redis e worker. O endpoint assinado 127.0.0.1:9404 destina-se apenas ao cliente externo. Dentro da rede use minio:9000. O build instala as dependências e compila o código. Refaça o build após alterações para atualizar os processos em dist.
 
-After starting infrastructure, always confirm the containers are up before proceeding:
-
-```bash
-docker compose ps   # all services must show status "running"
-```
-
-Then verify each infrastructure service is actually ready to accept connections — not just running:
-
-- **PostgreSQL:** `docker compose exec db pg_isready -U streamtube` — expect `accepting connections`
-
-Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment".
-
-## Development Environment
-
-This project runs inside Docker. Always use the container for development:
-
-```bash
-# Start containers
-docker compose up -d
-
-# Install dependencies (first time only)
-docker compose exec nestjs-api npm install
-
-# Run the dev server (watch mode)
-docker compose exec nestjs-api npm run start:dev
-```
-
-Services:
-- `nestjs-api` — NestJS API, port `3000`
-- `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
-
-All verification and teardown commands run on the **host machine**:
-
-```bash
-# Verify NestJS is running (expect 200 + "Hello World!")
-curl http://localhost:3000
-
-# Verify PostgreSQL is ready (runs inside the db container)
-docker compose exec db pg_isready -U streamtube
-
-# Check container logs
-docker compose logs nestjs-api
-docker compose logs db
-
-# Tear down the entire environment
-docker compose down
-```
+Em src/videos, VideoController oferece POST /videos, POST /videos/:id/complete e GET /videos/:id com JWT. DeliveryController expõe GET /videos/:id/stream, /download e /thumbnail em READY. VideoService usa os repositórios de Video e Channel. Storage assina partes e verifica o objeto. worker.ts inicia Processor, que varre PROCESSING, publica jobs process na fila BullMQ videos e consome com FFmpeg. A migração 1797700000000 cria videos. Execute testes em série em streamtube_test. O cliente externo demo.mjs é uma sonda de conectividade no host, independente da aplicação.
 
 ## Commands
 
-**Strict rule:** every `npm`, `npx`, `node`, `tsc`, and test command runs **inside the container**, never on the host. Running on the host causes env-var divergence (`DB_HOST` resolves to `localhost` instead of the Compose service), uses a different Node version, and produces results that do not reflect what runs in CI/prod.
+For backend development, every `npm`, `npx`, `node`, `tsc`, and test command runs **inside the container**, never on the host. Running on the host causes env-var divergence (`DB_HOST` resolves to `localhost` instead of the Compose service), uses a different Node version, and produces results that do not reflect what runs in CI/prod.
 
 ### Container-only commands (always prefix with `docker compose exec nestjs-api`)
 
 ```bash
-npm run start:dev                        # Dev server with hot-reload
 npm run build                            # Compile to dist/
 npm run start:prod                       # Run compiled build
 
-npm test                                 # Unit tests
+npm test                                 # Unit and integration tests
 npm run test:watch                       # Unit tests in watch mode
 npm run test:cov                         # Coverage report
 npm run test:e2e                         # End-to-end tests (always with --runInBand)
@@ -79,7 +32,7 @@ npm run format                           # Prettier formatting
 docker compose ps
 docker compose logs nestjs-api
 docker compose exec db pg_isready -U streamtube
-curl http://localhost:3000
+curl http://127.0.0.1:8404
 ```
 
 ### Test execution
@@ -88,7 +41,7 @@ Integration and e2e suites share a single test database. They **must** be run wi
 
 ```bash
 docker compose exec nestjs-api npm test -- --runInBand
-docker compose exec nestjs-api npm run test:e2e   # already configured
+docker compose exec nestjs-api npm run test:e2e -- --runInBand
 ```
 
 Parallel execution causes FK violations, deadlocks, and cross-suite contamination because suites truncate or seed shared tables concurrently.
@@ -119,7 +72,7 @@ Conventions for **how to write** each kind of test (mocking patterns, AAA struct
 
 These settings are required in `package.json` (jest config) and `test/jest-e2e.json` for the project's tests to work correctly:
 
-- `setupFiles: ["dotenv/config"]` — without this, `.env` is not loaded inside the Jest process. `DB_HOST`, `JWT_SECRET`, etc. fall back to undefined or to the host's `localhost`, breaking container-to-container DNS.
+- `setupFiles: ["<rootDir>/../test/setup.cjs"]` — loads dotenv and isolates the database, bucket and signed endpoint for the Jest process.
 - `testRegex: '.*\\.(spec|integration-spec)\\.ts$'` — covers both unit (`*.spec.ts`) and integration (`*.integration-spec.ts`) suffixes.
 
 Do not add new test-file suffixes; if a new test type is needed, update the regex deliberately.

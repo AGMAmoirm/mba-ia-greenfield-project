@@ -6,8 +6,10 @@ import { VerificationToken } from '../auth/entities/verification-token.entity';
 import { CreateUsersAndChannels1775687773260 } from './migrations/1775687773260-CreateUsersAndChannels';
 import { CreateAuthTokens1777579850478 } from './migrations/1777579850478-CreateAuthTokens';
 import { createTestDataSource } from '../test/create-test-data-source';
+import { CreateVideos1797700000000 } from './migrations/1797700000000-CreateVideos';
 
 const MANAGED_TABLES = [
+  'videos',
   'users',
   'channels',
   'refresh_tokens',
@@ -25,31 +27,37 @@ describe('Database migrations (integration)', () => {
         migrations: [
           CreateUsersAndChannels1775687773260,
           CreateAuthTokens1777579850478,
+          CreateVideos1797700000000,
         ],
       },
     );
 
     await dataSource.initialize();
 
-    await Promise.all([
-      ...MANAGED_TABLES.map((table) =>
-        dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`),
-      ),
-      dataSource.query(`DROP TABLE IF EXISTS "migrations" CASCADE`),
-    ]);
+    for (const table of [...MANAGED_TABLES, 'migrations']) {
+      await dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`);
+    }
+    // PostgreSQL retains standalone enum types after their tables are removed.
+    await dataSource.query(
+      'DROP TYPE IF EXISTS "public"."verification_tokens_type_enum"',
+    );
   });
 
   afterAll(async () => {
-    // The second test undoes the last migration, leaving token tables missing.
+    // The second test undoes the video and token migrations.
     // Re-apply so the shared DB is fully migrated when subsequent suites run.
-    await dataSource.runMigrations();
-    await dataSource.destroy();
+    if (!dataSource.isInitialized) return;
+    try {
+      await dataSource.runMigrations();
+    } finally {
+      await dataSource.destroy();
+    }
   });
 
-  it('should apply all migrations and create all four tables', async () => {
+  it('should apply all migrations and create all five tables', async () => {
     const ranMigrations = await dataSource.runMigrations();
 
-    expect(ranMigrations).toHaveLength(2);
+    expect(ranMigrations).toHaveLength(3);
 
     const result = await dataSource.query<{ table_name: string }[]>(
       `SELECT table_name FROM information_schema.tables
@@ -64,10 +72,15 @@ describe('Database migrations (integration)', () => {
       'refresh_tokens',
       'users',
       'verification_tokens',
+      'videos',
     ]);
   });
 
-  it('should revert the last migration and remove token tables', async () => {
+  it('should revert videos before removing token tables', async () => {
+    await dataSource.undoLastMigration();
+    expect(
+      await dataSource.query("SELECT to_regclass('public.videos') AS rel"),
+    ).toEqual([{ rel: null }]);
     await dataSource.undoLastMigration();
 
     const result = await dataSource.query<{ table_name: string }[]>(

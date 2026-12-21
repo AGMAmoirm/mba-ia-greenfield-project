@@ -12,7 +12,7 @@ Guia prático e curto: você lê em uma sentada, pega o jeito de DS, e fica capa
 - **Já sabe HTML/CSS** — pule pra Parte 3 (pilares + checklists) e Parte 3.5 (smells de layout).
 - **Quer só auditar** — leia os 6 checklists da Parte 3, a Parte 3.5 inteira, e o estudo de caso da Parte 4.
 
-Companion: [design-system-ai-implementable.md](docs/design-system-ai-implementable.md) cobre o ângulo "DS bom é, por construção, AI-implementável". Não é pré-requisito; este doc fecha sozinho.
+Companion: [design-system-ai-implementable.md](design-system-ai-implementable.md) cobre o ângulo "DS bom é, por construção, AI-implementável". Não é pré-requisito; este doc fecha sozinho.
 
 ---
 
@@ -643,4 +643,4 @@ Você terminou o doc e quer começar um DS do zero. **Esqueleto, não receita ex
 - **CSS layout: MDN Flexbox + container queries** — [developer.mozilla.org/en-US/docs/Web/CSS/Guides/Flexible_box_layout](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Flexible_box_layout). Lê o "min-width: 0 trick", `flex-grow/shrink/basis`, e container queries.
 - **WCAG 2.2** — [w3.org/TR/WCAG22/](https://www.w3.org/TR/WCAG22/). SC 2.4.11, 2.5.7, 2.5.8 são os mais relevantes pra DS.
 - **ADRs** — Michael Nygard, "Documenting Architecture Decisions" (2011). Pra entender o pilar 6.
-- **Companion**: [docs/design-system-ai-implementable.md](docs/design-system-ai-implementable.md) — DS bom é AI-implementável por construção.
+- **Companion**: [docs/design-system-ai-implementable.md](design-system-ai-implementable.md) — DS bom é AI-implementável por construção.

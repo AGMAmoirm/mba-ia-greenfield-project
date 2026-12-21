@@ -1,4 +1,4 @@
-import { QueryFailedError } from 'typeorm';
+import { type DataSource, QueryFailedError } from 'typeorm';
 import { ChannelsService } from './channels.service';
 import { Channel } from './entities/channel.entity';
 
@@ -34,10 +34,15 @@ function makeUniqueError(): QueryFailedError {
   return err;
 }
 
-function makeDataSource(manager: any): any {
-  return {
-    transaction: jest.fn((cb: (manager: any) => Promise<any>) => cb(manager)),
+function makeDataSource(manager: ReturnType<typeof makeManager>): DataSource {
+  const source: Partial<DataSource> = {
+    transaction: jest
+      .fn()
+      .mockImplementation((work: (tx: typeof manager) => Promise<Channel>) =>
+        work(manager),
+      ),
   };
+  return source as DataSource;
 }
 
 describe('ChannelsService', () => {

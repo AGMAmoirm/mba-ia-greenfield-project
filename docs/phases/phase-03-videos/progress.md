@@ -45,3 +45,9 @@ Comando no diretório nestjs-project, `node demo.mjs --10gb`. O cliente fez cons
 ### Revisão independente
 
 O agente avaliador verificou o enunciado, o histórico e o código. A primeira revisão apontou referências antigas ao frontend e ao servidor da Fase 02. A segunda não encontrou bloqueios estáticos. Ajustei também o protocolo do diagrama e a recuperação do JWT no cliente. A execução das suítes e da demonstração coube ao agente implementador.
+
+### Revisão dos testes · 21/12/2026
+
+Os dois links relativos em `design-system-pillars.md` agora apontam para o documento da mesma pasta. Os testes de autenticação e canais usam dados tipados para usuários, tokens, consultas e transações. No teste do período de tolerância, o filtro `IsNull()` seleciona explicitamente os tokens ativos da família.
+
+Em uma instância Compose isolada, os 57 testes dos três arquivos alterados passaram. A suíte completa passou em 164 testes, incluindo os 82 de integração que também passaram em execução separada. Os 53 testes de ponta a ponta passaram. TypeScript e build terminaram com código zero. O ESLint passou com `--max-warnings=0`, eliminando os 28 avisos anteriores sem desativar regras. A revisão alterou apenas testes e documentação.

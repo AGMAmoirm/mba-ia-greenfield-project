@@ -8,6 +8,7 @@ import {
   TokenExpiredException,
   TokenReuseDetectedException,
 } from '../exceptions/domain.exception';
+import { RangeNotSatisfiableException } from '../../videos/exceptions/video.exceptions';
 
 describe('DomainExceptionFilter', () => {
   let filter: DomainExceptionFilter;
@@ -96,6 +97,25 @@ describe('DomainExceptionFilter', () => {
       statusCode: 401,
       error: 'TOKEN_REUSE_DETECTED',
       message: expect.any(String) as unknown,
+    });
+  });
+
+  it('applies exception headers before the body (416 with Content-Range)', () => {
+    const setHeader = jest.fn();
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: mockStatus, setHeader }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(new RangeNotSatisfiableException(10), host);
+
+    expect(setHeader).toHaveBeenCalledWith('Content-Range', 'bytes */10');
+    expect(mockStatus).toHaveBeenCalledWith(416);
+    expect(mockJson).toHaveBeenCalledWith({
+      statusCode: 416,
+      error: 'INVALID_RANGE',
+      message: 'Requested range not satisfiable',
     });
   });
 });

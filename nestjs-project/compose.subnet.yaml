@@ -1,0 +1,8 @@
+# Optional override: pins the subnet of the default network.
+# Usage (from nestjs-project/):
+#   STREAMTUBE_SUBNET=10.204.4.0/24 docker compose -f compose.yaml -f compose.subnet.yaml up -d --build --wait
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${STREAMTUBE_SUBNET:?set STREAMTUBE_SUBNET to a free CIDR range}

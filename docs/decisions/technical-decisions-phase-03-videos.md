@@ -71,6 +71,8 @@ A API encaminha blocos ao MinIO com controle de pressão. O cliente mantém uma 
 
 **Decision:** Option A. Recomendação aprovada em 19/12/2026.
 
+**Revisão 21/12/2026 — validade das URLs de parte.** A implementação original assinava todas as partes com `expiresIn` de 3600 s e não oferecia renovação: um envio de 10 GB precisaria de cerca de 22 Mbit/s para terminar dentro de uma hora. Opções consideradas: (a) assinar com validade maior (até 7 dias no SigV4) — simples, mas amplia a janela de uso de uma URL vazada e não resolve envios mais longos; (b) assinar parte a parte sob demanda — exige uma chamada por parte; (c) **reassinar sob demanda apenas as partes pendentes** — o cliente chama `POST /videos/{id}/parts` quando uma URL é recusada (403) e continua o mesmo multipart. Escolhida (c): mantém a validade curta (configurável por `S3_PART_URL_EXPIRES_SECONDS`, padrão 3600 s), preserva as partes já enviadas (o storage lista as partes e só reassina as ausentes ou com tamanho divergente) e fica restrita ao dono e ao estado `DRAFT`. O rascunho continua expirando em 24 h (TD-05). Evidência: `nestjs-project/src/videos/videos.service.ts` (`renewUploadParts`), `videos.service.integration-spec.ts` e `test/videos.e2e-spec.ts`.
+
 ---
 
 ## TD-03: Execução do worker

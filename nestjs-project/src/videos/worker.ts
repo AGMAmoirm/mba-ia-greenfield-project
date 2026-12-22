@@ -1,22 +1,27 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { DataSource } from 'typeorm';
 import { AppModule } from '../app.module';
-import { Video } from './video.entity';
-import { Storage } from './storage';
-import { Processor } from './processor';
+import { VideoProcessorService } from './video-processor.service';
 
-async function main() {
+/**
+ * Entry point of the `worker` Compose service (node dist/videos/worker.js).
+ * Boots the Nest application context without HTTP and starts the BullMQ
+ * consumer, the outbox dispatcher and the draft expiration loop.
+ */
+async function bootstrap(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule);
-  const processor = new Processor(
-    app.get(DataSource).getRepository(Video),
-    app.get(Storage),
-  );
+  const processor = app.get(VideoProcessorService);
   processor.start();
-  async function close() {
+
+  const shutdown = async (): Promise<void> => {
     await processor.close();
     await app.close();
-  }
-  process.once('SIGTERM', () => void close());
-  process.once('SIGINT', () => void close());
+  };
+  process.once('SIGTERM', () => void shutdown());
+  process.once('SIGINT', () => void shutdown());
 }
-void main();
+
+bootstrap().catch((error: unknown) => {
+  new Logger('VideoWorker').error(error);
+  process.exit(1);
+});

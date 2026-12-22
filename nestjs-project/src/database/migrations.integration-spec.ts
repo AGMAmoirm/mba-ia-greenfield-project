@@ -7,6 +7,8 @@ import { CreateUsersAndChannels1775687773260 } from './migrations/1775687773260-
 import { CreateAuthTokens1777579850478 } from './migrations/1777579850478-CreateAuthTokens';
 import { createTestDataSource } from '../test/create-test-data-source';
 import { CreateVideos1797700000000 } from './migrations/1797700000000-CreateVideos';
+import { AddVideoUpdatedAt1797895352545 } from './migrations/1797895352545-AddVideoUpdatedAt';
+import { Video } from '../videos/entities/video.entity';
 
 const MANAGED_TABLES = [
   'videos',
@@ -21,13 +23,14 @@ describe('Database migrations (integration)', () => {
 
   beforeAll(async () => {
     dataSource = createTestDataSource(
-      [User, Channel, RefreshToken, VerificationToken],
+      [User, Channel, RefreshToken, VerificationToken, Video],
       {
         synchronize: false,
         migrations: [
           CreateUsersAndChannels1775687773260,
           CreateAuthTokens1777579850478,
           CreateVideos1797700000000,
+          AddVideoUpdatedAt1797895352545,
         ],
       },
     );
@@ -44,7 +47,7 @@ describe('Database migrations (integration)', () => {
   });
 
   afterAll(async () => {
-    // The second test undoes the video and token migrations.
+    // The last test undoes the video and token migrations.
     // Re-apply so the shared DB is fully migrated when subsequent suites run.
     if (!dataSource.isInitialized) return;
     try {
@@ -57,7 +60,7 @@ describe('Database migrations (integration)', () => {
   it('should apply all migrations and create all five tables', async () => {
     const ranMigrations = await dataSource.runMigrations();
 
-    expect(ranMigrations).toHaveLength(3);
+    expect(ranMigrations).toHaveLength(4);
 
     const result = await dataSource.query<{ table_name: string }[]>(
       `SELECT table_name FROM information_schema.tables
@@ -76,7 +79,35 @@ describe('Database migrations (integration)', () => {
     ]);
   });
 
-  it('should revert videos before removing token tables', async () => {
+  it('should create videos with updated_at and the original constraints', async () => {
+    const columns = await dataSource.query<{ column_name: string }[]>(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_name = 'videos' AND column_name IN ('created_at', 'updated_at')
+       ORDER BY column_name`,
+    );
+    expect(columns.map((c) => c.column_name)).toEqual([
+      'created_at',
+      'updated_at',
+    ]);
+    const constraints = await dataSource.query<{ conname: string }[]>(
+      `SELECT conname FROM pg_constraint
+       WHERE conrelid = 'public.videos'::regclass AND contype IN ('c', 'f')
+       ORDER BY conname`,
+    );
+    expect(constraints.map((c) => c.conname)).toEqual([
+      'videos_channel_id_fkey',
+      'videos_size_check',
+      'videos_status_check',
+    ]);
+  });
+
+  it('should revert updated_at, then videos, before removing token tables', async () => {
+    await dataSource.undoLastMigration();
+    expect(
+      await dataSource.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_name = 'videos' AND column_name = 'updated_at'",
+      ),
+    ).toEqual([]);
     await dataSource.undoLastMigration();
     expect(
       await dataSource.query("SELECT to_regclass('public.videos') AS rel"),

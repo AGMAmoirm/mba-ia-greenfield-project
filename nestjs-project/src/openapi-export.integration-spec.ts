@@ -128,4 +128,39 @@ describe('exportSpec (integration)', () => {
       }
     }
   });
+
+  it('documents every Phase 03 video endpoint with summary and the right auth', () => {
+    const paths = document.paths as Record<
+      string,
+      Record<string, Record<string, unknown>>
+    >;
+    const expected = [
+      { path: '/videos', method: 'post', secured: true },
+      { path: '/videos/{id}/parts', method: 'post', secured: true },
+      { path: '/videos/{id}/complete', method: 'post', secured: true },
+      { path: '/videos/{id}', method: 'get', secured: true },
+      { path: '/videos/{id}/stream', method: 'get', secured: false },
+      { path: '/videos/{id}/thumbnail', method: 'get', secured: false },
+      { path: '/videos/{id}/download', method: 'get', secured: false },
+    ];
+
+    for (const { path, method, secured } of expected) {
+      const operation = paths[path]?.[method];
+      expect(operation).toBeDefined();
+      expect(typeof operation.summary).toBe('string');
+      const security = operation.security as
+        | Array<Record<string, unknown>>
+        | undefined;
+      expect(Boolean(security?.some((req) => 'access-token' in req))).toBe(
+        secured,
+      );
+    }
+    const stream = paths['/videos/{id}/stream'].get.responses as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(stream)).toEqual(
+      expect.arrayContaining(['200', '206', '404', '416']),
+    );
+  });
 });

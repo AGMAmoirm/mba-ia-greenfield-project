@@ -3,6 +3,8 @@ export abstract class DomainException extends Error {
     public readonly errorCode: string,
     public readonly httpStatus: number,
     message: string,
+    /** Extra HTTP response headers (e.g. `Content-Range` on a 416). */
+    public readonly headers: Readonly<Record<string, string>> = {},
   ) {
     super(message);
     this.name = this.constructor.name;

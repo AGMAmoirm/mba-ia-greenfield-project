@@ -76,14 +76,28 @@ const draft = await call(api + '/videos', {
 assert.equal(draft.status, 'DRAFT');
 assert.equal(draft.partSize, partSize);
 assert.equal(draft.urls.length, Math.ceil(total / partSize));
-for (const [index, url] of draft.urls.entries()) {
+// Presigned URLs expire (draft.expiresIn seconds). When a PUT is refused,
+// POST /videos/:id/parts re-signs only the pending parts and the upload resumes.
+const urls = [...draft.urls];
+let renewals = 0;
+async function putPart(index, body) {
+  let put = await fetch(urls[index], { method: 'PUT', body });
+  if (put.status === 403) {
+    const renewed = await call(api + '/videos/' + draft.id + '/parts', {});
+    for (const part of renewed.parts) urls[part.partNumber - 1] = part.url;
+    renewals++;
+    put = await fetch(urls[index], { method: 'PUT', body });
+  }
+  return put;
+}
+for (const index of draft.urls.keys()) {
   const body = Buffer.alloc(Math.min(partSize, total - index * partSize));
   const offset = index === 0 ? clip.length : 0;
   if (!index) clip.copy(body);
   body.writeUInt32BE(body.length - offset, offset);
   body.write('free', offset + 4);
   source.update(body);
-  const put = await fetch(url, { method: 'PUT', body });
+  const put = await putPart(index, body);
   assert(put.ok, 'PUT ' + put.status);
   if (index % 10 === 0) {
     assert((await fetch(api + '/')).ok);
@@ -123,6 +137,7 @@ console.log(
     {
       status: state.status,
       parts: draft.urls.length,
+      renewals,
       bytes: total,
       duration: state.duration,
       range: range.status,

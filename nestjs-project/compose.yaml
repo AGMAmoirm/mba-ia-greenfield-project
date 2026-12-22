@@ -10,9 +10,14 @@ x-app: &app
     S3_ENDPOINT: http://minio:9000
     S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://127.0.0.1:9404}
     S3_BUCKET: streamtube
-    S3_USER: streamtube
-    S3_PASSWORD: local-streamtube
+    # Development-only defaults; override in the shell or in .env.
+    S3_USER: ${MINIO_ROOT_USER:-streamtube}
+    S3_PASSWORD: ${MINIO_ROOT_PASSWORD:-local-streamtube}
     REDIS_HOST: redis
+    VIDEO_QUEUE_NAME: videos
+  # The image runs the compiled dist/ (built by Dockerfile.dev). src/ and
+  # test/ are mounted only so Jest, tsc, lint and migration:generate see the
+  # working tree; rebuild (up -d --build) to run changed code in API/worker.
   volumes:
     - ./src:/home/node/app/src
     - ./test:/home/node/app/test
@@ -20,6 +25,8 @@ x-app: &app
 services:
   nestjs-api:
     <<: *app
+    # Applies migrations to the test database (used by Jest) and to the
+    # development database, then starts the compiled API.
     command: ["sh","-ec","DB_NAME=streamtube_test npm run migration:run && npm run migration:run && exec node dist/main.js"]
     ports: ["127.0.0.1:${API_PORT:-8404}:3000"]
     depends_on:
@@ -67,8 +74,8 @@ services:
     image: minio/minio:RELEASE.2024-10-13T13-34-11Z
     command: ["server","/data"]
     environment:
-      MINIO_ROOT_USER: streamtube
-      MINIO_ROOT_PASSWORD: local-streamtube
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-streamtube}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-local-streamtube}
     ports: ["127.0.0.1:${STORAGE_PORT:-9404}:9000"]
     volumes: ["objects:/data"]
     healthcheck:
@@ -79,8 +86,5 @@ volumes:
   data:
   queue:
   objects:
-networks:
-  default:
-    ipam:
-      config:
-        - subnet: ${STREAMTUBE_SUBNET:-10.204.4.0/24}
+# The default network gets a free subnet from Docker. To pin one (e.g. to
+# avoid a VPN range), add the optional override: compose.subnet.yaml.
